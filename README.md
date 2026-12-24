@@ -296,8 +296,8 @@ npm run format   # Prettier 格式化
 
 - **GitHub Pages 部署**：使用 hash 路由，构建产物可直接部署到仓库根目录，线上地址 https://zyxzyx-crypto.github.io/。
 - **单文件离线版**：`python build-single.py` 将 JS/CSS/favicon/音乐/107 张图片全部内联为 base64，生成 `CoreForge-装机平台-单文件版.html`，双击即可离线打开。
-- **分文件夹静态版（多页面提交包 `CoreForge-静态网站版.zip`）**：将 `dist/` 中资源按 `css/`、`js/`、`images/`、`music/` 分类，去掉 `type="module"` 与 `crossorigin`、脚本加 `defer`、资源改用相对路径，并拆出多个独立 HTML 入口，解压后双击任一页面均可打开并定位到对应板块：
-  `index.html`（首页）、`nav.html`（导航栏入口）、`block.html`（品类板块）、`list.html`（配件列表与筛选）、`detail.html`（配件详情）、`build.html`（双模式装机配置器）、`order.html`（配置单与 AI 分析）、`login.html`（登录注册），另附 `README.md` 说明文件。各页面共享同一套 Vue 应用与 css/js/images，可通过导航栏互相跳转，功能完整。
+- **分文件夹静态版（多页面提交包 `CoreForge-静态网站版.zip`）**：按标准静态站点结构组织为 `css/`、`images/`、`js/` 三个文件夹，加 6 个独立 HTML 入口与 `remove.md` 说明文件，去掉 `type="module"` 与 `crossorigin`、脚本加 `defer`、图片改用相对路径，背景音乐与站点图标内联进脚本/页面，解压后双击任一页面均可打开并定位到对应板块：
+  `block.html`（品类板块与列表筛选）、`detail.html`（配件详情）、`index.html`（首页）、`login.html`（登录注册）、`nav.html`（导航栏入口）、`order.html`（配置单与双模式装机配置器）。各页面共享同一套 Vue 应用与 css/js/images，可通过导航栏互相跳转，功能完整。
 
 ---
 
