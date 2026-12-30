@@ -15,10 +15,14 @@ const realImage = computed(() => {
   if (g && g[props.part.id]) return g[props.part.id]
   return `/images/${props.part.id}.jpg`
 })
+// 数码品类（商城商品）没有 AI 渲染图，直接走程序化 SVG，避免无效图片请求
+const isDigital = computed(() =>
+  ['phone', 'laptop', 'tablet', 'earbuds', 'appliance', 'wearable'].includes(props.part.category),
+)
 // 图片加载失败则回退 SVG
 const imgFailed = ref(false)
 watch(() => props.part.id, () => { imgFailed.value = false })
-const showReal = computed(() => !!realImage.value && !imgFailed.value)
+const showReal = computed(() => !isDigital.value && !!realImage.value && !imgFailed.value)
 
 
 /* ---------------- 品牌配色（决定画面主色调） ---------------- */
@@ -45,6 +49,9 @@ const brandColors = {
   Thermalright: { main: '#e8342c', light: '#ff9992', dark: '#70110d' },
   'Fractal Design': { main: '#4a93d6', light: '#a8d2f5', dark: '#17456c' },
   'Lian Li': { main: '#9aa7bd', light: '#dbe3ef', dark: '#3b4658' },
+  '小米': { main: '#ff6700', light: '#ffb37a', dark: '#7d3200' },
+  'Redmi': { main: '#e83d2d', light: '#ff9d8a', dark: '#701410' },
+  '米家': { main: '#1e8fff', light: '#a4d4ff', dark: '#0b4679' },
 }
 const catFallback = {
   cpu: { main: '#2b8cff', light: '#8ecbff', dark: '#0b3f7a' },
@@ -55,6 +62,12 @@ const catFallback = {
   psu: { main: '#f59e0b', light: '#fde68a', dark: '#78350f' },
   cooler: { main: '#38bdf8', light: '#bae6fd', dark: '#0c4a6e' },
   case: { main: '#fb7185', light: '#fecdd3', dark: '#781b2b' },
+  phone: { main: '#ff6700', light: '#ffb37a', dark: '#7d3200' },
+  laptop: { main: '#1a73e8', light: '#8ec2ff', dark: '#0b3f7a' },
+  tablet: { main: '#12b8a6', light: '#8ff0e4', dark: '#075048' },
+  earbuds: { main: '#a855f7', light: '#d8b4fe', dark: '#4c1d95' },
+  appliance: { main: '#00a862', light: '#8ce0b6', dark: '#00522f' },
+  wearable: { main: '#f59e0b', light: '#fde68a', dark: '#78350f' },
 }
 
 const pid = computed(() => props.part.id)
@@ -73,6 +86,9 @@ const brandShort = computed(() => {
   if (b === 'Fractal Design') return 'FD'
   if (b === 'Lian Li') return 'LIAN LI'
   if (b === 'NVIDIA') return 'GEFORCE'
+  if (b === '小米') return 'MI'
+  if (b === 'Redmi') return 'Redmi'
+  if (b === '米家') return 'MIJIA'
   return b.toUpperCase().slice(0, 8)
 })
 
@@ -138,6 +154,10 @@ const nameLines = computed(() => {
 
 const pcb = '#132a1c'
 const pcbDark = '#0c1c13'
+
+// 数码品类 SVG 底部有左对齐的品牌/型号文字，需用 meet 完整显示避免文字被 slice 裁切；
+// 硬件图居中绘制、无左对齐文字，保持 slice 填满容器。
+const svgAspect = computed(() => (isDigital.value ? 'xMidYMid meet' : 'xMidYMid slice'))
 </script>
 
 <template>
@@ -155,7 +175,7 @@ const pcbDark = '#0c1c13'
     class="block h-full w-full"
     role="img"
     :aria-label="part.brand + ' ' + part.name"
-    preserveAspectRatio="xMidYMid slice"
+    :preserveAspectRatio="svgAspect"
   >
     <defs>
       <linearGradient :id="`bg-${pid}`" x1="0" y1="0" x2="1" y2="1">
@@ -175,6 +195,9 @@ const pcbDark = '#0c1c13'
       <pattern :id="`grid-${pid}`" width="26" height="26" patternUnits="userSpaceOnUse">
         <path d="M26 0H0v26" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1" />
         <circle cx="0" cy="0" r="1.3" fill="rgba(255,255,255,0.08)" />
+      </pattern>
+      <pattern id="grid-phone-screen" width="20" height="20" patternUnits="userSpaceOnUse">
+        <path d="M20 0H0v20" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1" />
       </pattern>
     </defs>
 
@@ -337,11 +360,96 @@ const pcbDark = '#0c1c13'
       <text x="200" y="266" text-anchor="middle" font-size="11" fill="#ffffff" opacity="0.7">{{ formFactor || '中塔机箱' }}</text>
     </g>
 
+    <!-- ============ 手机 ============ -->
+    <g v-else-if="cat === 'phone'">
+      <rect x="140" y="46" width="120" height="222" rx="18" fill="rgba(0,0,0,0.4)" />
+      <rect x="138" y="44" width="120" height="222" rx="17" :fill="metalGrad" stroke="rgba(255,255,255,0.18)" />
+      <rect x="146" y="54" width="104" height="202" rx="8" :fill="brandGrad" />
+      <!-- 摄像头模组 -->
+      <rect x="152" y="60" width="70" height="30" rx="12" fill="rgba(0,0,0,0.35)" />
+      <circle cx="165" cy="75" r="8" fill="#0b0e13" stroke="#8892a0" />
+      <circle cx="185" cy="75" r="8" fill="#0b0e13" stroke="#8892a0" />
+      <circle cx="205" cy="75" r="8" fill="#0b0e13" stroke="#8892a0" />
+      <!-- 屏幕 -->
+      <rect x="150" y="98" width="96" height="150" rx="4" fill="#0b1220" />
+      <rect x="150" y="98" width="96" height="150" rx="4" fill="url(#grid-phone-screen)" opacity="0.4" />
+      <text x="198" y="168" text-anchor="middle" font-size="18" font-weight="900" fill="#ffffff" opacity="0.85">{{ brandShort }}</text>
+      <text x="198" y="186" text-anchor="middle" font-size="9" fill="#ffffff" opacity="0.5">5G · 全网通</text>
+    </g>
+
+    <!-- ============ 笔记本 ============ -->
+    <g v-else-if="cat === 'laptop'">
+      <rect x="104" y="96" width="192" height="126" rx="6" fill="rgba(0,0,0,0.4)" />
+      <rect x="102" y="94" width="192" height="126" rx="5" :fill="metalGrad" stroke="rgba(255,255,255,0.16)" />
+      <rect x="112" y="104" width="172" height="96" rx="3" :fill="brandGrad" />
+      <rect x="112" y="104" width="172" height="96" rx="3" fill="url(#grid-phone-screen)" opacity="0.25" />
+      <text x="198" y="150" text-anchor="middle" font-size="20" font-weight="900" fill="#ffffff" opacity="0.9">{{ brandShort }}</text>
+      <text x="198" y="168" text-anchor="middle" font-size="9" fill="#ffffff" opacity="0.55">笔记本电脑</text>
+      <!-- 键盘底 -->
+      <rect x="90" y="224" width="220" height="14" rx="5" fill="#0b0e13" stroke="rgba(255,255,255,0.12)" />
+    </g>
+
+    <!-- ============ 平板 ============ -->
+    <g v-else-if="cat === 'tablet'">
+      <rect x="116" y="54" width="168" height="200" rx="14" fill="rgba(0,0,0,0.4)" />
+      <rect x="114" y="52" width="168" height="200" rx="13" :fill="metalGrad" stroke="rgba(255,255,255,0.18)" />
+      <rect x="126" y="66" width="144" height="172" rx="6" :fill="brandGrad" />
+      <rect x="126" y="66" width="144" height="172" rx="6" fill="url(#grid-phone-screen)" opacity="0.28" />
+      <circle cx="198" cy="44" r="3" fill="#3a424e" />
+      <text x="198" y="150" text-anchor="middle" font-size="20" font-weight="900" fill="#ffffff" opacity="0.9">{{ brandShort }}</text>
+      <text x="198" y="170" text-anchor="middle" font-size="9" fill="#ffffff" opacity="0.55">平板电脑</text>
+    </g>
+
+    <!-- ============ 耳机 / 音箱 ============ -->
+    <g v-else-if="cat === 'earbuds'">
+      <!-- 充电盒 -->
+      <rect x="120" y="96" width="160" height="100" rx="20" fill="rgba(0,0,0,0.4)" />
+      <rect x="118" y="94" width="160" height="100" rx="19" :fill="metalGrad" stroke="rgba(255,255,255,0.16)" />
+      <rect x="118" y="94" width="160" height="18" rx="9" fill="rgba(255,255,255,0.08)" />
+      <!-- 两只耳机 -->
+      <circle cx="160" cy="144" r="24" :fill="brandGrad" stroke="rgba(255,255,255,0.3)" />
+      <circle cx="160" cy="144" r="10" fill="#0b0e13" />
+      <circle cx="238" cy="144" r="24" :fill="brandGrad" stroke="rgba(255,255,255,0.3)" />
+      <circle cx="238" cy="144" r="10" fill="#0b0e13" />
+      <text x="199" y="230" text-anchor="middle" font-size="12" font-weight="bold" :fill="bc.light">TWS 蓝牙耳机</text>
+    </g>
+
+    <!-- ============ 智能家电 ============ -->
+    <g v-else-if="cat === 'appliance'">
+      <rect x="128" y="54" width="144" height="188" rx="14" fill="rgba(0,0,0,0.4)" />
+      <rect x="126" y="52" width="144" height="188" rx="13" :fill="metalGrad" stroke="rgba(255,255,255,0.16)" />
+      <!-- 面板 -->
+      <rect x="138" y="64" width="120" height="120" rx="8" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" />
+      <circle cx="198" cy="124" r="38" :fill="brandGrad" opacity="0.9" />
+      <circle cx="198" cy="124" r="22" fill="#0b0e13" />
+      <text x="198" y="129" text-anchor="middle" font-size="14" font-weight="900" fill="#ffffff">{{ brandShort }}</text>
+      <!-- 指示灯 / 按钮 -->
+      <rect x="150" y="200" width="96" height="24" rx="12" fill="rgba(255,255,255,0.10)" />
+      <circle cx="166" cy="212" r="4" :fill="bc.light" />
+      <circle cx="198" cy="212" r="4" fill="#3a424e" />
+      <circle cx="230" cy="212" r="4" fill="#3a424e" />
+    </g>
+
+    <!-- ============ 可穿戴（手表 / 手环） ============ -->
+    <g v-else-if="cat === 'wearable'">
+      <!-- 表带 -->
+      <rect x="168" y="40" width="64" height="60" rx="16" :fill="bc.dark" opacity="0.85" />
+      <rect x="168" y="200" width="64" height="60" rx="16" :fill="bc.dark" opacity="0.85" />
+      <!-- 表盘 -->
+      <rect x="140" y="92" width="120" height="120" rx="26" fill="rgba(0,0,0,0.4)" />
+      <rect x="138" y="90" width="120" height="120" rx="25" :fill="metalGrad" stroke="rgba(255,255,255,0.18)" />
+      <rect x="146" y="98" width="104" height="104" rx="18" fill="#0b1220" />
+      <rect x="146" y="98" width="104" height="104" rx="18" :fill="brandGrad" opacity="0.25" />
+      <text x="198" y="142" text-anchor="middle" font-size="24" font-weight="900" fill="#ffffff" opacity="0.9">09:41</text>
+      <text x="198" y="162" text-anchor="middle" font-size="9" :fill="bc.light" opacity="0.9">❤ 72 · 心率</text>
+      <circle cx="198" cy="78" r="4" :fill="bc.light" />
+    </g>
+
     <!-- ===== 通用叠层：分类标签 / 新品角标 / 品牌型号 ===== -->
     <g transform="translate(16,18)">
       <rect width="82" height="23" rx="11" fill="rgba(0,0,0,0.42)" />
       <text x="41" y="15" text-anchor="middle" font-size="11" fill="#ffffff" opacity="0.9">
-        {{ { cpu: 'CPU', motherboard: '主板', gpu: '显卡', ram: '内存', storage: '固态', psu: '电源', cooler: '散热', case: '机箱' }[cat] }}
+        {{ { cpu: 'CPU', motherboard: '主板', gpu: '显卡', ram: '内存', storage: '固态', psu: '电源', cooler: '散热', case: '机箱', phone: '手机', laptop: '笔记本', tablet: '平板', earbuds: '耳机', appliance: '家电', wearable: '穿戴' }[cat] }}
       </text>
     </g>
     <g v-if="isNew" transform="translate(302,18)">
