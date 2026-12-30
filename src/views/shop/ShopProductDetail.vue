@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { findPartById, fetchParts } from '@/data/parts'
+import { findShopProductById, fetchShopProducts, shopCatNames } from '@/data/shopProducts'
 import PartImage from '@/components/PartImage.vue'
 import ShopProductCard from '@/components/ShopProductCard.vue'
 import { useCartStore } from '@/stores/shop'
@@ -10,10 +10,10 @@ const route = useRoute()
 const router = useRouter()
 const cart = useCartStore()
 
-const part = computed(() => findPartById(route.params.id))
+const part = computed(() => findShopProductById(route.params.id))
 const qty = ref(1)
 
-// 参数表：把配件字段整理成 key/value 展示
+// 参数表：把数码商品字段整理成 key/value 展示
 const paramList = computed(() => {
   const p = part.value
   if (!p) return []
@@ -22,16 +22,7 @@ const paramList = computed(() => {
   add('品牌', p.brand)
   add('型号', p.name)
   add('规格', p.spec)
-  add('接口', p.socket)
-  add('内存类型', p.memoryType)
-  add('板型', p.formFactor)
-  add('容量', p.capacity ? p.capacity + 'GB' : '')
-  add('TDP / 功耗', p.tdp ? p.tdp + 'W' : p.powerDraw ? p.powerDraw + 'W' : '')
-  add('额定功率', p.wattage ? p.wattage + 'W' : '')
-  add('显卡长度', p.length ? p.length + 'mm' : '')
-  add('机箱限长', p.maxGpuLength ? p.maxGpuLength + 'mm' : '')
-  add('散热高度', p.coolerHeight ? p.coolerHeight + 'mm' : '')
-  add('解热能力', p.coolingCapacity ? p.coolingCapacity + 'W' : '')
+  add('品类', shopCatNames[p.category])
   add('发布时间', p.released)
   add('评分', p.rating ? p.rating + ' / 5（' + p.reviews + ' 评价）' : '')
   return rows
@@ -41,7 +32,7 @@ const paramList = computed(() => {
 const related = computed(() => {
   const p = part.value
   if (!p) return []
-  return fetchParts({ category: p.category })
+  return fetchShopProducts({ category: p.category })
     .filter((x) => x.id !== p.id)
     .sort((a, b) => b.rating - a.rating)
     .slice(0, 4)
@@ -65,7 +56,7 @@ function buyNow() {
         <RouterLink to="/shop" class="hover:text-[#ff6700]">首页</RouterLink>
         <span>/</span>
         <RouterLink :to="`/shop/products/${part.category}`" class="hover:text-[#ff6700]">
-          {{ { cpu: '处理器', motherboard: '主板', gpu: '显卡', ram: '内存', storage: '存储', psu: '电源', cooler: '散热', case: '机箱' }[part.category] }}
+          {{ shopCatNames[part.category] }}
         </RouterLink>
         <span>/</span>
         <span class="truncate text-gray-800">{{ part.name }}</span>
