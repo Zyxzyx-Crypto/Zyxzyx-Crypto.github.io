@@ -1,11 +1,21 @@
 <script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import NavBar from '@/components/NavBar.vue'
 import MusicPlayer from '@/components/MusicPlayer.vue'
 import WelcomeOverlay from '@/components/WelcomeOverlay.vue'
+
+const route = useRoute()
+// 商城模块（/shop）使用独立的白底橙白布局，不套用深色装机外壳
+const isShop = computed(() => route.path.startsWith('/shop'))
 </script>
 
 <template>
-  <div class="min-h-screen bg-ink-950 text-txt-body">
+  <!-- 商城模块：独立布局，自带导航与页脚 -->
+  <RouterView v-if="isShop" />
+
+  <!-- 装机平台：深色外壳 -->
+  <div v-else class="min-h-screen bg-ink-950 text-txt-body">
     <WelcomeOverlay />
     <NavBar />
     <main>
