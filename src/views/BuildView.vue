@@ -75,6 +75,21 @@ function formatPrice(v) {
   return '¥' + v.toLocaleString('zh-CN')
 }
 
+// —— 功耗条分段占比 ——
+const cpuPower = computed(() => store.selected.cpu?.tdp || 0)
+const gpuPower = computed(() => store.selected.gpu?.powerDraw || 0)
+const basePower = computed(() => 75)
+const totalPower = computed(() => Math.max(cpuPower.value + gpuPower.value + basePower.value, 1))
+const cpuPowerPct = computed(() => Math.round((cpuPower.value / totalPower.value) * 100))
+const gpuPowerPct = computed(() => Math.round((gpuPower.value / totalPower.value) * 100))
+const basePowerPct = computed(() => 100 - cpuPowerPct.value - gpuPowerPct.value)
+
+// 点击替代件：直接替换对应分类，并跳到该步骤
+function applyAlternative(alt) {
+  store.select(alt.category, alt)
+  store.setStep(alt.category)
+}
+
 // 切换模式：达人切小白时，清理掉当前不兼容的已选配件
 function switchMode(mode) {
   if (mode === store.mode) return
@@ -418,9 +433,52 @@ function gradeColor(grade) {
                 <span class="text-sm text-txt-muted">总价</span>
                 <span class="text-2xl font-bold text-txt-strong">{{ formatPrice(store.totalPrice) }}</span>
               </div>
-              <div class="mt-2 flex items-center justify-between text-xs text-txt-faint">
-                <span>预估功耗</span>
-                <span>{{ store.estPowerDraw }} W</span>
+              <div class="mt-3">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-txt-muted">整机功耗估算</span>
+                  <span class="font-semibold text-txt-body">{{ store.estPowerDraw }} W</span>
+                </div>
+                <!-- 功耗条可视化：CPU + 显卡 + 基础负载三段堆叠 -->
+                <div class="mt-1.5 flex h-2 w-full overflow-hidden rounded-full bg-ink-700">
+                  <div
+                    v-if="store.selected.cpu"
+                    class="h-full bg-violet-500/80"
+                    :style="{ width: cpuPowerPct + '%' }"
+                    :title="'CPU ' + (store.selected.cpu.tdp || 0) + 'W'"
+                  ></div>
+                  <div
+                    v-if="store.selected.gpu"
+                    class="h-full bg-sky-500/80"
+                    :style="{ width: gpuPowerPct + '%' }"
+                    :title="'显卡 ' + (store.selected.gpu.powerDraw || 0) + 'W'"
+                  ></div>
+                  <div
+                    class="h-full bg-ink-500/70"
+                    :style="{ width: basePowerPct + '%' }"
+                    title="主板/内存/硬盘等基础负载约 75W"
+                  ></div>
+                </div>
+                <div class="mt-1 flex items-center justify-between text-[10px] text-txt-faint">
+                  <span class="flex items-center gap-2">
+                    <span v-if="store.selected.cpu" class="flex items-center gap-1"><i class="h-2 w-2 rounded-full bg-violet-500"></i>CPU {{ store.selected.cpu.tdp || 0 }}W</span>
+                    <span v-if="store.selected.gpu" class="flex items-center gap-1"><i class="h-2 w-2 rounded-full bg-sky-500"></i>显卡 {{ store.selected.gpu.powerDraw || 0 }}W</span>
+                    <span class="flex items-center gap-1"><i class="h-2 w-2 rounded-full bg-ink-500"></i>其他 ~75W</span>
+                  </span>
+                </div>
+                <!-- 电源推荐 -->
+                <div
+                  v-if="store.selected.cpu || store.selected.gpu"
+                  class="mt-2 rounded-lg border border-ink-700 bg-ink-800/60 px-3 py-2"
+                >
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs text-txt-muted">推荐电源</span>
+                    <span class="text-sm font-bold text-emerald-400">
+                      {{ store.powerReco.recommended }}W
+                      <span class="ml-1 text-[10px] font-normal text-txt-faint">{{ store.powerReco.efficiency }}</span>
+                    </span>
+                  </div>
+                  <p class="mt-0.5 text-[11px] leading-relaxed text-txt-faint">{{ store.powerReco.text }}</p>
+                </div>
               </div>
             </div>
 
@@ -443,21 +501,48 @@ function gradeColor(grade) {
                 </span>
               </div>
 
-              <ul v-if="issues.length" class="mt-3 space-y-2">
+              <ul v-if="issues.length" class="mt-3 space-y-2.5">
                 <li
                   v-for="it in issues"
                   :key="it.id"
-                  class="rounded-lg border p-2.5"
+                  class="rounded-lg border p-3"
                   :class="
                     it.level === 'error'
                       ? 'border-red-500/40 bg-red-500/10'
                       : 'border-amber-500/40 bg-amber-500/10'
                   "
                 >
-                  <p class="text-xs font-semibold" :class="it.level === 'error' ? 'text-red-400' : 'text-amber-400'">
-                    {{ it.title }}
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-semibold" :class="it.level === 'error' ? 'text-red-400' : 'text-amber-400'">
+                      {{ it.level === 'error' ? '❌' : '⚠️' }} {{ it.title }}
+                    </p>
+                    <span
+                      class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                      :class="it.level === 'error' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'"
+                    >
+                      {{ it.level === 'error' ? '不兼容' : '提醒' }}
+                    </span>
+                  </div>
+                  <p class="mt-1 text-[11px] leading-relaxed text-txt-muted">
+                    <span class="font-medium text-txt-body">原因：</span>{{ it.detail }}
                   </p>
-                  <p class="mt-0.5 text-[11px] leading-relaxed text-txt-muted">{{ it.detail }}</p>
+                  <p v-if="it.suggestion" class="mt-1 text-[11px] leading-relaxed text-txt-muted">
+                    <span class="font-medium text-emerald-400">建议：</span>{{ it.suggestion }}
+                  </p>
+                  <!-- 自动推荐的替代件 -->
+                  <div v-if="it.alternatives && it.alternatives.length" class="mt-2 border-t border-ink-700/60 pt-2">
+                    <p class="text-[10px] font-medium text-txt-faint">可替换为：</p>
+                    <div class="mt-1 flex flex-wrap gap-1.5">
+                      <button
+                        v-for="alt in it.alternatives"
+                        :key="alt.id"
+                        class="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-left text-[11px] text-emerald-300 transition hover:bg-emerald-500/20"
+                        @click="applyAlternative(alt)"
+                      >
+                        {{ alt.name }} · ¥{{ alt.price.toLocaleString('zh-CN') }}
+                      </button>
+                    </div>
+                  </div>
                 </li>
               </ul>
               <p v-else-if="store.selectedCount >= 2" class="mt-3 text-xs text-emerald-400">
