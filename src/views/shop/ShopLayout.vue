@@ -1,5 +1,6 @@
 <script setup>
 import { useCartStore } from '@/stores/shop'
+import { shopCategories } from '@/data/shopProducts'
 
 // 小米商城风格布局：独立于 CoreForge 的深色装机界面
 // 白底 + 橙色主色（小米橙 #ff6700）
@@ -11,16 +12,7 @@ const navLinks = [
   { name: '购物车', to: '/shop/cart' },
 ]
 
-const categories = [
-  { id: 'cpu', name: '处理器' },
-  { id: 'motherboard', name: '主板' },
-  { id: 'gpu', name: '显卡' },
-  { id: 'ram', name: '内存' },
-  { id: 'storage', name: '存储' },
-  { id: 'psu', name: '电源' },
-  { id: 'cooler', name: '散热' },
-  { id: 'case', name: '机箱' },
-]
+const categories = shopCategories
 </script>
 
 <template>
