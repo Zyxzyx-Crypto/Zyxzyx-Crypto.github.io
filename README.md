@@ -1,4 +1,4 @@
-# CoreForge · PC 装机配置平台 + 硬件商城
+# CoreForge · PC 装机配置平台 + 数码商城
 
 > 课程期末项目 · PC 装机配置网站 + 小米商城风格电商站
 >
@@ -8,7 +8,7 @@
 一个基于 **Vue 3 + Vite + Tailwind CSS + Three.js** 的单页应用（SPA），包含两大模块：
 
 1. **PC 装机配置平台**（深色主题）：浏览 107 款硬件、按品牌/价格筛选、查看详情参数、按步骤组装整机、实时检查兼容性、查看 3D 机箱预览并生成 AI 点评与配置单。
-2. **硬件商城**（小米商城风格，白底橙白配色）：首页轮播图、商品列表+筛选、商品详情、购物车+下单，复用同一套配件数据。
+2. **数码商城**（小米商城风格，白底橙白配色）：首页轮播图、商品列表+筛选、商品详情、购物车+下单，拥有独立的 **60 款数码商品数据**（手机 / 笔记本 / 平板 / 耳机音箱 / 智能家电 / 可穿戴 6 大类，含小米 / Redmi / 米家等品牌）。
 
 数据为本地模拟，无需后端即可完整运行。
 
@@ -30,7 +30,7 @@
 | 10 | 背景音乐播放器 | 全站右下角悬浮 | `components/MusicPlayer.vue` | 播放/暂停、切歌、进度条拖拽、音量、播放列表、展开/收起 |
 | 11 | 产品图片组件 | 卡片/详情/装机页复用 | `components/PartImage.vue` | 107 张正方形产品图加载，失败自动回退程序化 SVG 封面 |
 | 12 | 页脚 | 全站公共 | `App.vue` | 版权与课程演示说明 |
-| 13 | 商城首页（轮播图） | `/shop` | `views/shop/ShopHome.vue` | 轮播图 Banner、分类入口、新品上架、热销推荐（小米商城风格） |
+| 13 | 商城首页（轮播图） | `/shop` | `views/shop/ShopHome.vue` | 轮播图 Banner、6 大数码分类入口、新品上架、热销推荐（小米商城风格） |
 | 14 | 商城商品列表 + 筛选 | `/shop/products`、`/shop/products/:category` | `views/shop/ShopProducts.vue` | 面包屑、品牌筛选、排序、商品卡片网格、空状态 |
 | 15 | 商城商品详情 | `/shop/product/:id` | `views/shop/ShopProductDetail.vue` | 大图、价格、参数表、数量选择、加购/立即购买、同类推荐 |
 | 16 | 商城购物车 + 下单 | `/shop/cart` | `views/shop/ShopCart.vue`、`stores/shop.js` | 数量增减、删除、清空、合计、前端模拟下单 |
@@ -224,6 +224,11 @@ html.theme-light {
 - 统一字段：`id / released / category / brand / name / spec / price / rating / reviews / tags`，以及用于兼容判断的参数字段：`socket / memoryType / tdp / powerDraw / wattage / length / maxGpuLength / coolerHeight / maxCoolerHeight / coolingCapacity / formFactor / capacity`。
 - 提供 `fetchParts({ category, brands, priceRange, sort })`、`getBrands(category)`、`findPartById(id)` 三个纯函数；默认按 `released` 从新到旧排序（`localeCompare`）。数据与 UI 解耦，后续替换成后端 API 时组件无需改动。
 
+### 1.5 数码商城数据层（`src/data/shopProducts.js`）
+- 与装机平台 `parts.js` **相互独立**的数码商品数据，共 **60 款**，覆盖 6 大品类：手机 9、笔记本 6、平板 4、耳机音箱 6、智能家电（含路由器/电视/空调等）20+、可穿戴 8。
+- 品牌覆盖小米 / Redmi / 米家，商品贴近真实小米商城（小米 15 Ultra、Redmi K80、Xiaomi Book Pro、米家扫拖机器人、小米手表 S4 等）。
+- 同样提供 `fetchShopProducts`、`getShopBrands`、`findShopProductById`、`shopCategories`、`shopCatNames` 等函数/常量，接口与 `parts.js` 一致，商城组件与装机组件各用各的数据、互不污染。
+
 ### 2. 兼容性规则引擎（`src/utils/compatibility.js`）
 **数据驱动规则表**：每条规则是一个对象 `{ id, severity, applies, check, detail, suggestion, alternativeCategory }`，`checkCompatibility` 遍历规则表执行，新增规则只需在 `RULES` 数组追加一条，无需改动主流程。输出带完整三要素 `{ id, level, rule, detail, suggestion, alternatives, involved }`。
 
@@ -266,7 +271,8 @@ pc-builder/
 │   ├── router/index.js             # 路由 + hash 模式 + scrollBehavior（含 /shop 商城子路由）
 │   ├── data/
 │   │   ├── categories.js           # 8 大分类定义
-│   │   └── parts.js                # 107 款配件数据 + 查询/筛选/排序函数
+│   │   ├── parts.js                # 107 款配件数据 + 查询/筛选/排序函数
+│   │   └── shopProducts.js         # 60 款数码商品数据（商城独立数据层）
 │   ├── stores/
 │   │   ├── parts.js                # 配件库筛选排序状态
 │   │   ├── build.js                # 配置单、双模式、总价/功耗/候选/导出文本
@@ -393,18 +399,21 @@ A：`relative`（作参照）、`absolute`（角标/光晕/遮罩）、`sticky`�
 A：把弹窗 DOM 渲染到 `<body>` 下，脱离父组件的 `overflow-hidden`、`transform` 和 `z-index` 堆叠上下文，保证全屏遮罩与置顶效果；本项目的 `SuggestionModal` 和 AI 点评弹窗都用了它。
 
 **Q19：商城和装机平台是怎么共存的？**
-A：两者在同一 Vue 工程里，通过路由区分。`/shop` 前缀的是一组嵌套路由，挂在 `ShopLayout`（白底橙白风格、自带导航）下；`App.vue` 里用 `route.path.startsWith('/shop')` 判断——商城直接渲染 `<RouterView>`，装机平台则套用深色外壳（`WelcomeOverlay` + `NavBar` + 页脚 + 音乐）。共享同一份 `parts.js` 数据和 `PartImage` 图片组件，互不干扰。
+A：两者在同一 Vue 工程里，通过路由区分。`/shop` 前缀的是一组嵌套路由，挂在 `ShopLayout`（白底橙白风格、自带导航）下；`App.vue` 里用 `route.path.startsWith('/shop')` 判断——商城直接渲染 `<RouterView>`，装机平台则套用深色外壳（`WelcomeOverlay` + `NavBar` + 页脚 + 音乐）。数据层各自独立：装机平台用 `parts.js`（107 款硬件），商城用 `shopProducts.js`（60 款数码商品），共用 `PartImage` 图片组件（数码品类走程序化 SVG 回退图），互不干扰。
 
-**Q20：商城轮播图是怎么做的？**
+**Q20：商城的数码商品数据从哪来？**
+A：独立的 `src/data/shopProducts.js`，共 60 款，覆盖手机 / 笔记本 / 平板 / 耳机音箱 / 智能家电 / 可穿戴 6 大类，品牌为小米 / Redmi / 米家。字段与 `parts.js` 一致（`id / category / brand / name / spec / price / rating / reviews / tags / released`），并导出 `fetchShopProducts / getShopBrands / findShopProductById / shopCategories / shopCatNames`。这样商城和装机平台的数据彻底解耦，避免把 CPU、显卡当普通商品卖。
+
+**Q21：商城轮播图是怎么做的？**
 A：`ShopHome.vue` 里一个 `slides` 数组存 4 张 Banner（标题/副标题/渐变色/emoji），`active` 用 `ref` 记录当前索引；`onMounted` 里 `setInterval` 每 3.5 秒 `active = (active+1) % 4` 自动切换，`onBeforeUnmount` 里 `clearInterval` 清理定时器；每张用 `opacity` 过渡显隐，底部指示点可手动点击切换。
 
-**Q21：购物车数据怎么保存的？**
+**Q22：购物车数据怎么保存的？**
 A：`stores/shop.js` 用 Pinia 管理，`items = [{ part, qty }]`；每次增删改后 `persist()` 把数据 `JSON.stringify` 写进 `localStorage`（key 为 `coreforge-shop-cart`），刷新页面后 `loadCart()` 读回，实现购物车持久化。
 
-**Q22：下单是真的支付吗？**
+**Q23：下单是真的支付吗？**
 A：不是。`ShopCart.vue` 的「去结算」只是前端模拟——生成一个订单号、弹出成功提示、清空购物车，没有接入真实支付和后端。这也是和真实电商（如小米商城）的核心差距，README 里已如实说明。
 
-**Q23：小米商城的视觉风格是怎么体现的？**
+**Q24：小米商城的视觉风格是怎么体现的？**
 A：核心是主色。小米商城用品牌橙 `#ff6700`，本项目商城模块的导航栏、价格、加购按钮、轮播 Banner 都用这个橙色；布局上采用白底灰背景（`#f5f5f5`）+ 白色卡片 + 悬浮阴影的商品网格，顶部是橙色导航栏 + 分类快捷栏，与小米商城首页的结构一致。
 
 ---
