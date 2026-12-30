@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia'
 import parts from '@/data/parts'
-import { checkCompatibility, filterCompatibleParts } from '@/utils/compatibility'
+import {
+  checkCompatibility,
+  filterCompatibleParts,
+  estimatePower,
+  powerRecommendation,
+} from '@/utils/compatibility'
 
 // 装机流程顺序（BuildCores 风格的分布流程）
 export const buildSteps = [
@@ -46,11 +51,10 @@ export const useBuildStore = defineStore('build', {
         .reduce((sum, p) => sum + p.price, 0),
 
     // 总功耗估算：CPU TDP + 显卡 powerDraw + 基础功耗 75W
-    estPowerDraw: (state) => {
-      const cpuTdp = state.selected.cpu?.tdp || 0
-      const gpuDraw = state.selected.gpu?.powerDraw || 0
-      return cpuTdp + gpuDraw + 75
-    },
+    estPowerDraw: (state) => estimatePower(state.selected),
+
+    // 电源推荐结论 { peak, recommended, efficiency, text }
+    powerReco: (state) => powerRecommendation(state.selected),
 
     // 兼容性检查结果（复用规则引擎）
     compatibilityIssues: (state) => checkCompatibility(state.selected),
@@ -102,7 +106,10 @@ export const useBuildStore = defineStore('build', {
       lines.push(`总价: ¥${total.toLocaleString('zh-CN')}`)
       const cpuTdp = state.selected.cpu?.tdp || 0
       const gpuDraw = state.selected.gpu?.powerDraw || 0
-      lines.push(`预估功耗: ${cpuTdp + gpuDraw + 75} W`)
+      const peak = cpuTdp + gpuDraw + 75
+      lines.push(`预估功耗: ${peak} W`)
+      const reco = powerRecommendation(state.selected)
+      lines.push(`电源建议: ${reco.recommended}W ${reco.efficiency}`)
 
       const issues = checkCompatibility(state.selected)
       const errors = issues.filter((it) => it.level === 'error')
