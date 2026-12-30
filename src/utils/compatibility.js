@@ -1,104 +1,175 @@
 // 兼容性规则引擎（纯函数，独立于 UI，便于后续接入后端）
 // 输入：已选配件对象 selected（key 为分类，value 为配件对象或 null）
-// 输出：不兼容项列表 [{ id, level, title, detail, involved }]
+// 输出：不兼容项列表 [{ id, level, title, detail, rule, suggestion, involved, alternatives }]
 //   level: 'error'（硬性不兼容）/ 'warning'（建议性提醒）
+//   rule：这条校验对应的规则名称（如"CPU 接口与主板插槽"）
+//   suggestion：给用户的替代/解决建议（人话）
+//   alternatives：自动推荐的替代件（同品类兼容件），数组，可能为空
 //   involved: 涉及的分类 key 数组，用于在 UI 上标红对应步骤
 
-// 估算整机功耗（与 build store 一致：CPU TDP + 显卡功耗 + 其余 75W）
+import parts from '@/data/parts'
+
+// —— 基础常量 ——
+// 除 CPU/GPU 之外的主板、内存、硬盘、散热、机箱风扇等基础负载估算（W）
+const BASE_POWER = 75
+// 电源推荐余量系数：峰值功耗 × 1.35（留 35% 余量，兼顾未来升级与瞬时峰值）
+const PSU_HEADROOM = 1.35
+
+// 估算整机峰值功耗：CPU 满载(TDP) + GPU 满载(powerDraw) + 基础负载
 export function estimatePower(selected) {
   const cpuTdp = selected.cpu?.tdp || 0
   const gpuDraw = selected.gpu?.powerDraw || 0
-  return cpuTdp + gpuDraw + 75
+  return cpuTdp + gpuDraw + BASE_POWER
 }
 
+// 推荐电源瓦数（已含余量），返回向上取整到常见档位的推荐值
+export function recommendPsuWattage(selected) {
+  const peak = estimatePower(selected)
+  const raw = Math.ceil(peak * PSU_HEADROOM)
+  // 向上取整到 50 的倍数（电源常见档位：550/650/750/850…）
+  return Math.ceil(raw / 50) * 50
+}
+
+// 电源推荐结论（含瓦数、档位、原因）
+export function powerRecommendation(selected) {
+  const peak = estimatePower(selected)
+  const reco = recommendPsuWattage(selected)
+  const eff = reco >= 850 ? '金牌/白金牌' : reco >= 650 ? '金牌' : reco >= 550 ? '铜牌/金牌' : '铜牌'
+  return {
+    peak, // 峰值功耗
+    recommended: reco, // 推荐瓦数
+    efficiency: eff, // 建议认证等级
+    text: `整机峰值约 ${peak}W，建议配 ${reco}W ${eff} 电源（留 ${PSU_HEADROOM * 100 - 100}% 余量）`,
+  }
+}
+
+// —— 规则表（数据驱动）——
+// 每条规则：id / severity / targets（涉及的分类）/ applies（是否启用）/ check / describe
+// check(selected) 返回 truthy 表示"命中该冲突"，describe(selected) 生成详情
+// 新增规则只需在此追加，无需改动主流程 checkCompatibility。
+const RULES = [
+  {
+    id: 'socket-match',
+    severity: 'error',
+    rule: 'CPU 接口与主板插槽',
+    applies: (s) => s.cpu && s.motherboard,
+    check: (s) => s.cpu.socket !== s.motherboard.socket,
+    detail: (s) =>
+      `${s.cpu.name} 为 ${s.cpu.socket} 接口，所选主板 ${s.motherboard.name} 是 ${s.motherboard.socket} 插槽，两者无法安装。`,
+    suggestion: (s) => `更换主板为 ${s.cpu.socket} 插槽，或更换 CPU 为 ${s.motherboard.socket} 接口。`,
+    alternativeCategory: 'motherboard', // 推荐替代件时，优先替换哪个分类（主板跟着 CPU 走）
+  },
+  {
+    id: 'memory-type',
+    severity: 'error',
+    rule: '内存类型与主板',
+    applies: (s) => s.motherboard && s.ram,
+    check: (s) => s.motherboard.memoryType !== s.ram.memoryType,
+    detail: (s) =>
+      `${s.motherboard.name} 仅支持 ${s.motherboard.memoryType}，无法使用 ${s.ram.memoryType} 内存。`,
+    suggestion: (s) => `更换为 ${s.motherboard.memoryType} 内存，或更换支持 ${s.ram.memoryType} 的主板。`,
+    alternativeCategory: 'ram', // 换内存成本更低，优先推荐同主板可用的内存
+  },
+  {
+    id: 'gpu-length',
+    severity: 'error',
+    rule: '显卡长度与机箱限长',
+    applies: (s) => s.gpu && s.case,
+    check: (s) => s.gpu.length > s.case.maxGpuLength,
+    detail: (s) =>
+      `${s.gpu.name} 长 ${s.gpu.length}mm，超出 ${s.case.name} 的 ${s.case.maxGpuLength}mm 限长，装不进去。`,
+    suggestion: (s) => `更换长度 ≤ ${s.case.maxGpuLength}mm 的显卡，或更换支持 ${s.gpu.length}mm 以上显卡的机箱。`,
+    alternativeCategory: 'gpu',
+  },
+  {
+    id: 'cooler-height',
+    severity: 'error',
+    rule: '散热器高度与机箱限高',
+    applies: (s) => s.cooler && s.case && (s.cooler.coolerHeight || 0) > 60, // 仅风冷（AIO 冷头高度 <60mm 不参与）
+    check: (s) => s.cooler.coolerHeight > s.case.maxCoolerHeight,
+    detail: (s) =>
+      `${s.cooler.name} 高 ${s.cooler.coolerHeight}mm，超出 ${s.case.name} 的 ${s.case.maxCoolerHeight}mm 限高。`,
+    suggestion: (s) => `更换高度 ≤ ${s.case.maxCoolerHeight}mm 的散热器，或更换限高更大的机箱。`,
+    alternativeCategory: 'cooler',
+  },
+  {
+    id: 'psu-wattage',
+    severity: 'error',
+    rule: '电源功率与整机功耗',
+    applies: (s) => s.psu && (s.cpu || s.gpu),
+    check: (s) => s.psu.wattage < estimatePower(s),
+    detail: (s) =>
+      `整机峰值功耗约 ${estimatePower(s)}W，超出 ${s.psu.name}（${s.psu.wattage}W）的供电能力，可能点不亮或断电。`,
+    suggestion: (s) => `更换为 ≥ ${recommendPsuWattage(s)}W 的电源（建议 ${powerRecommendation(s).efficiency}）。`,
+    alternativeCategory: 'psu',
+  },
+  {
+    id: 'cooler-capacity',
+    severity: 'warning',
+    rule: '散热解热能力与 CPU 功耗',
+    applies: (s) => s.cpu && s.cooler && s.cooler.coolingCapacity,
+    check: (s) => s.cpu.tdp > s.cooler.coolingCapacity,
+    detail: (s) =>
+      `${s.cpu.name} 满载 ${s.cpu.tdp}W，超出 ${s.cooler.name} 的 ${s.cooler.coolingCapacity}W 解热能力，高负载可能降频。`,
+    suggestion: (s) => `更换解热 ≥ ${Math.ceil(s.cpu.tdp * 1.2)}W 的散热器，或升级更高规格散热。`,
+    alternativeCategory: 'cooler',
+  },
+  {
+    id: 'psu-headroom',
+    severity: 'warning',
+    rule: '电源余量',
+    applies: (s) => s.psu && (s.cpu || s.gpu),
+    check: (s) => {
+      const peak = estimatePower(s)
+      return s.psu.wattage >= peak && s.psu.wattage < peak * 1.2
+    },
+    detail: (s) =>
+      `整机峰值约 ${estimatePower(s)}W，${s.psu.wattage}W 电源够用但余量不足 20%，日后升级显卡可能吃紧。`,
+    suggestion: (s) => `建议留 ${recommendPsuWattage(s)}W 左右电源，为未来升级留空间。`,
+    alternativeCategory: 'psu',
+  },
+]
+
+// —— 替代件推荐 ——
+// 根据命中的冲突，为 alternativeCategory 找同品类、且能装上当前配置的替代件
+// 返回最多 3 个，按评分/价格排序
+function findAlternatives(selected, category) {
+  const s = selected
+  const result = []
+  for (const p of parts) {
+    if (p.category !== category) continue
+    if (p.id === s[category]?.id) continue // 跳过当前已选的那个
+    // 用前置兼容判断：替换件必须能装上"其余已选配件"
+    if (!isPartCompatible(s, p)) continue
+    result.push(p)
+  }
+  // 按评分降序，评分相近时价格升序
+  result.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (a.price || 0) - (b.price || 0))
+  return result.slice(0, 3)
+}
+
+// 主检查函数：遍历规则表，输出带原因+建议+替代件的结果
 export function checkCompatibility(selected) {
   const issues = []
-  const s = selected
-
-  // 1. CPU 插槽 vs 主板插槽
-  if (s.cpu && s.motherboard && s.cpu.socket !== s.motherboard.socket) {
+  for (const rule of RULES) {
+    if (!rule.applies(selected)) continue
+    if (!rule.check(selected)) continue
+    const alternatives = rule.alternativeCategory
+      ? findAlternatives(selected, rule.alternativeCategory)
+      : []
     issues.push({
-      id: 'socket',
-      level: 'error',
-      title: 'CPU 与主板插槽不匹配',
-      detail: `${s.cpu.name}（${s.cpu.socket}）无法安装到 ${s.motherboard.name}（${s.motherboard.socket}）上`,
-      involved: ['cpu', 'motherboard'],
+      id: rule.id,
+      level: rule.severity,
+      title: rule.rule,
+      rule: rule.rule,
+      detail: rule.detail(selected),
+      suggestion: rule.suggestion(selected),
+      involved: rule.alternativeCategory
+        ? rule.targets || [rule.alternativeCategory]
+        : rule.targets || [],
+      alternatives,
     })
   }
-
-  // 2. 主板内存类型 vs 内存类型
-  if (s.motherboard && s.ram && s.motherboard.memoryType !== s.ram.memoryType) {
-    issues.push({
-      id: 'memory-type',
-      level: 'error',
-      title: '内存类型不匹配',
-      detail: `${s.motherboard.name} 仅支持 ${s.motherboard.memoryType}，无法使用 ${s.ram.memoryType} 内存`,
-      involved: ['motherboard', 'ram'],
-    })
-  }
-
-  // 3. 电源瓦数 vs 整机功耗
-  if (s.psu && (s.cpu || s.gpu)) {
-    const power = estimatePower(s)
-    if (s.psu.wattage < power) {
-      issues.push({
-        id: 'psu-wattage',
-        level: 'error',
-        title: '电源功率不足',
-        detail: `整机预估功耗约 ${power}W，超出 ${s.psu.name}（${s.psu.wattage}W）的供电能力`,
-        involved: ['psu', 'cpu', 'gpu'],
-      })
-    } else if (s.psu.wattage < power + 100) {
-      issues.push({
-        id: 'psu-headroom',
-        level: 'warning',
-        title: '电源余量偏小',
-        detail: `整机预估功耗约 ${power}W，${s.psu.wattage}W 电源的余量不足 100W，建议留更多余量`,
-        involved: ['psu'],
-      })
-    }
-  }
-
-  // 4. 显卡长度 vs 机箱限长
-  if (s.gpu && s.case && s.gpu.length > s.case.maxGpuLength) {
-    issues.push({
-      id: 'gpu-length',
-      level: 'error',
-      title: '显卡过长，无法装入机箱',
-      detail: `${s.gpu.name} 长 ${s.gpu.length}mm，超出 ${s.case.name} 的 ${s.case.maxGpuLength}mm 限长`,
-      involved: ['gpu', 'case'],
-    })
-  }
-
-  // 5. 散热器 vs 机箱
-  // 注意：风冷看高度（coolerHeight），水冷（AIO）看冷排尺寸是否装得下。
-  // 水冷 coolerHeight 是冷头高度（<60mm），不能拿来和机箱限高比，否则会漏检。
-  if (s.cooler && s.case) {
-    const isAIO = (s.cooler.coolerHeight || 0) <= 60
-    if (!isAIO && s.cooler.coolerHeight > s.case.maxCoolerHeight) {
-      issues.push({
-        id: 'cooler-height',
-        level: 'error',
-        title: '散热器过高，无法装入机箱',
-        detail: `${s.cooler.name} 高 ${s.cooler.coolerHeight}mm，超出 ${s.case.name} 的 ${s.case.maxCoolerHeight}mm 限高`,
-        involved: ['cooler', 'case'],
-      })
-    }
-    // 注：数据层暂无 supportsAIO 字段，故不对水冷冷排兼容性做判断，
-    // 避免对所有水冷配置误报"可能不支持"。待数据补充该字段后再启用。
-  }
-
-  // 6. CPU 功耗 vs 散热解热能力
-  if (s.cpu && s.cooler && s.cooler.coolingCapacity && s.cpu.tdp > s.cooler.coolingCapacity) {
-    issues.push({
-      id: 'cooler-capacity',
-      level: 'warning',
-      title: '散热器可能压不住 CPU',
-      detail: `${s.cpu.name} 满载功耗 ${s.cpu.tdp}W，接近/超出 ${s.cooler.name} 的 ${s.cooler.coolingCapacity}W 解热能力`,
-      involved: ['cpu', 'cooler'],
-    })
-  }
-
   return issues
 }
 
@@ -135,7 +206,7 @@ export function isPartCompatible(selected, part) {
     case 'psu': {
       const cpuTdp = s.cpu?.tdp || 0
       const gpuDraw = s.gpu?.powerDraw || 0
-      const need = cpuTdp + gpuDraw + 75
+      const need = cpuTdp + gpuDraw + BASE_POWER
       if (part.wattage < need) return false
       return true
     }
@@ -191,7 +262,7 @@ function incompatReason(selected, part) {
     case 'gpu':
       return `长 ${part.length}mm，超出 ${s.case.name} 的 ${s.case.maxGpuLength}mm 限长`
     case 'psu': {
-      const need = (s.cpu?.tdp || 0) + (s.gpu?.powerDraw || 0) + 75
+      const need = (s.cpu?.tdp || 0) + (s.gpu?.powerDraw || 0) + BASE_POWER
       return `${part.wattage}W 带不动整机（约需 ${need}W 以上）`
     }
     case 'cooler': {
