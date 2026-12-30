@@ -114,6 +114,13 @@ const mobileMenuOpen = ref(false)
         </button>
 
         <RouterLink
+          to="/shop"
+          class="hidden rounded-md border border-ink-700 px-3 py-1.5 text-sm font-medium text-txt-muted transition hover:border-brand-500/60 hover:text-brand-400 sm:block"
+        >
+          商城
+        </RouterLink>
+
+        <RouterLink
           to="/build"
           class="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand-500"
         >
