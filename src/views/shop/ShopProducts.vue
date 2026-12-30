@@ -1,24 +1,21 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { fetchParts, getBrands } from '@/data/parts'
+import { fetchShopProducts, getShopBrands, shopCatNames } from '@/data/shopProducts'
 import ShopProductCard from '@/components/ShopProductCard.vue'
 
 const route = useRoute()
 const category = computed(() => route.params.category || 'all')
 
-const catNames = {
-  cpu: '处理器', motherboard: '主板', gpu: '显卡', ram: '内存',
-  storage: '存储', psu: '电源', cooler: '散热', case: '机箱', all: '全部商品',
-}
+const catNames = shopCatNames
 
 // 筛选状态
 const selectedBrand = ref('all')
 const sort = ref('newest')
 
-const brands = computed(() => getBrands(category.value))
+const brands = computed(() => getShopBrands(category.value))
 const parts = computed(() =>
-  fetchParts({
+  fetchShopProducts({
     category: category.value,
     brands: selectedBrand.value === 'all' ? undefined : [selectedBrand.value],
     sort: sort.value,
