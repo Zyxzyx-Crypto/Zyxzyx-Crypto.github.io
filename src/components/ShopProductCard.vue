@@ -9,8 +9,8 @@ const props = defineProps({
 const cart = useCartStore()
 
 const catName = {
-  cpu: '处理器', motherboard: '主板', gpu: '显卡', ram: '内存',
-  storage: '存储', psu: '电源', cooler: '散热', case: '机箱',
+  phone: '手机', laptop: '笔记本', tablet: '平板', earbuds: '耳机音箱',
+  appliance: '智能家电', wearable: '可穿戴',
 }
 
 function addToCart() {
