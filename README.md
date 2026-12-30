@@ -1,10 +1,16 @@
-# CoreForge · PC 装机配置平台
+# CoreForge · PC 装机配置平台 + 硬件商城
 
-> 课程期末项目 · 深色主题 PC 装机配置网站
+> 课程期末项目 · PC 装机配置网站 + 小米商城风格电商站
 >
 > 在线访问：https://zyxzyx-crypto.github.io/
+> 商城入口：https://zyxzyx-crypto.github.io/#/shop
 
-一个基于 **Vue 3 + Vite + Tailwind CSS + Three.js** 的单页应用（SPA），模拟真实装机网站：可以浏览 107 款硬件、按品牌/价格筛选、查看详情参数、按步骤组装整机、实时检查兼容性、查看 3D 机箱预览并生成 AI 点评与配置单。数据为本地模拟，无需后端即可完整运行。
+一个基于 **Vue 3 + Vite + Tailwind CSS + Three.js** 的单页应用（SPA），包含两大模块：
+
+1. **PC 装机配置平台**（深色主题）：浏览 107 款硬件、按品牌/价格筛选、查看详情参数、按步骤组装整机、实时检查兼容性、查看 3D 机箱预览并生成 AI 点评与配置单。
+2. **硬件商城**（小米商城风格，白底橙白配色）：首页轮播图、商品列表+筛选、商品详情、购物车+下单，复用同一套配件数据。
+
+数据为本地模拟，无需后端即可完整运行。
 
 ---
 
@@ -24,8 +30,12 @@
 | 10 | 背景音乐播放器 | 全站右下角悬浮 | `components/MusicPlayer.vue` | 播放/暂停、切歌、进度条拖拽、音量、播放列表、展开/收起 |
 | 11 | 产品图片组件 | 卡片/详情/装机页复用 | `components/PartImage.vue` | 107 张正方形产品图加载，失败自动回退程序化 SVG 封面 |
 | 12 | 页脚 | 全站公共 | `App.vue` | 版权与课程演示说明 |
+| 13 | 商城首页（轮播图） | `/shop` | `views/shop/ShopHome.vue` | 轮播图 Banner、分类入口、新品上架、热销推荐（小米商城风格） |
+| 14 | 商城商品列表 + 筛选 | `/shop/products`、`/shop/products/:category` | `views/shop/ShopProducts.vue` | 面包屑、品牌筛选、排序、商品卡片网格、空状态 |
+| 15 | 商城商品详情 | `/shop/product/:id` | `views/shop/ShopProductDetail.vue` | 大图、价格、参数表、数量选择、加购/立即购买、同类推荐 |
+| 16 | 商城购物车 + 下单 | `/shop/cart` | `views/shop/ShopCart.vue`、`stores/shop.js` | 数量增减、删除、清空、合计、前端模拟下单 |
 
-> 说明：本网站**没有做轮播图（Carousel）**，首页焦点展示采用 Hero 静态横幅（径向渐变光晕 + 标题 + 按钮 + 数据指标）加 8 个品类入口卡片来实现。若需扩展轮播图，可在 `HomeView.vue` 的 Hero 区块内加入自动切换的图片数组与定时器。
+> 说明：装机平台的首页**没有做轮播图**，首页焦点展示采用 Hero 静态横幅加 8 个品类入口卡片；而**商城模块实现了真正的轮播图**（`ShopHome.vue` 中 4 张 Banner 自动轮播 + 指示点切换）。若需在装机平台也加轮播图，可在 `HomeView.vue` 的 Hero 区块内加入自动切换的图片数组与定时器。
 
 ---
 
@@ -253,7 +263,7 @@ pc-builder/
 │   ├── main.js                     # 应用入口：createApp + Pinia + Router + mount('#app')
 │   ├── App.vue                     # 根组件：欢迎页 + 导航 + RouterView 过渡 + 页脚 + 音乐
 │   ├── style.css                   # Tailwind 引入、@theme 颜色/字体变量、深浅主题、过渡
-│   ├── router/index.js             # 6 条路由 + hash 模式 + scrollBehavior
+│   ├── router/index.js             # 路由 + hash 模式 + scrollBehavior（含 /shop 商城子路由）
 │   ├── data/
 │   │   ├── categories.js           # 8 大分类定义
 │   │   └── parts.js                # 107 款配件数据 + 查询/筛选/排序函数
@@ -262,7 +272,8 @@ pc-builder/
 │   │   ├── build.js                # 配置单、双模式、总价/功耗/候选/导出文本
 │   │   ├── auth.js                 # 模拟登录注册
 │   │   ├── theme.js                # 深浅主题（html.theme-light）
-│   │   └── welcome.js              # 欢迎页进入状态
+│   │   ├── welcome.js              # 欢迎页进入状态
+│   │   └── shop.js                 # 商城购物车（localStorage 持久化）
 │   ├── utils/
 │   │   ├── compatibility.js        # 兼容性规则引擎 + 小白前置过滤
 │   │   └── analyzeBuild.js         # 本地 AI 点评规则引擎
@@ -272,16 +283,23 @@ pc-builder/
 │   │   ├── CategoryIcon.vue        # 内联 SVG 分类图标
 │   │   ├── PartCard.vue            # 配件列表卡片
 │   │   ├── PartImage.vue           # 产品图加载 + SVG 回退
+│   │   ├── ShopProductCard.vue     # 商城商品卡片（价格/加购）
 │   │   ├── FilterSidebar.vue       # 品牌/价格筛选侧栏
 │   │   ├── BuildPreview3D.vue      # Three.js 3D 机箱预览
 │   │   ├── MusicPlayer.vue         # 悬浮音乐播放器
 │   │   └── SuggestionModal.vue     # 提建议弹窗
 │   └── views/
-│       ├── HomeView.vue            # 首页
+│       ├── HomeView.vue            # 装机平台首页
 │       ├── PartsView.vue           # 配件列表页
 │       ├── PartDetailView.vue      # 配件详情页
 │       ├── BuildView.vue           # 装机配置器（双模式）
-│       └── LoginView.vue           # 登录/注册页
+│       ├── LoginView.vue           # 登录/注册页
+│       └── shop/                   # 商城模块（小米商城风格，独立白底橙白布局）
+│           ├── ShopLayout.vue      # 商城布局：橙色导航栏 + 分类栏 + 页脚
+│           ├── ShopHome.vue        # 商城首页（轮播图 + 分类 + 新品/热销）
+│           ├── ShopProducts.vue    # 商品列表 + 品牌筛选 + 排序
+│           ├── ShopProductDetail.vue # 商品详情 + 参数表 + 加购
+│           └── ShopCart.vue        # 购物车 + 下单
 ├── public/
 │   ├── images/                     # 107 张 480×480 产品图
 │   ├── music/晴天.mp3              # 背景音乐
@@ -373,6 +391,21 @@ A：`relative`（作参照）、`absolute`（角标/光晕/遮罩）、`sticky`�
 
 **Q18：`Teleport` 的作用是什么？**
 A：把弹窗 DOM 渲染到 `<body>` 下，脱离父组件的 `overflow-hidden`、`transform` 和 `z-index` 堆叠上下文，保证全屏遮罩与置顶效果；本项目的 `SuggestionModal` 和 AI 点评弹窗都用了它。
+
+**Q19：商城和装机平台是怎么共存的？**
+A：两者在同一 Vue 工程里，通过路由区分。`/shop` 前缀的是一组嵌套路由，挂在 `ShopLayout`（白底橙白风格、自带导航）下；`App.vue` 里用 `route.path.startsWith('/shop')` 判断——商城直接渲染 `<RouterView>`，装机平台则套用深色外壳（`WelcomeOverlay` + `NavBar` + 页脚 + 音乐）。共享同一份 `parts.js` 数据和 `PartImage` 图片组件，互不干扰。
+
+**Q20：商城轮播图是怎么做的？**
+A：`ShopHome.vue` 里一个 `slides` 数组存 4 张 Banner（标题/副标题/渐变色/emoji），`active` 用 `ref` 记录当前索引；`onMounted` 里 `setInterval` 每 3.5 秒 `active = (active+1) % 4` 自动切换，`onBeforeUnmount` 里 `clearInterval` 清理定时器；每张用 `opacity` 过渡显隐，底部指示点可手动点击切换。
+
+**Q21：购物车数据怎么保存的？**
+A：`stores/shop.js` 用 Pinia 管理，`items = [{ part, qty }]`；每次增删改后 `persist()` 把数据 `JSON.stringify` 写进 `localStorage`（key 为 `coreforge-shop-cart`），刷新页面后 `loadCart()` 读回，实现购物车持久化。
+
+**Q22：下单是真的支付吗？**
+A：不是。`ShopCart.vue` 的「去结算」只是前端模拟——生成一个订单号、弹出成功提示、清空购物车，没有接入真实支付和后端。这也是和真实电商（如小米商城）的核心差距，README 里已如实说明。
+
+**Q23：小米商城的视觉风格是怎么体现的？**
+A：核心是主色。小米商城用品牌橙 `#ff6700`，本项目商城模块的导航栏、价格、加购按钮、轮播 Banner 都用这个橙色；布局上采用白底灰背景（`#f5f5f5`）+ 白色卡片 + 悬浮阴影的商品网格，顶部是橙色导航栏 + 分类快捷栏，与小米商城首页的结构一致。
 
 ---
 
