@@ -1,14 +1,14 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import parts, { fetchParts } from '@/data/parts'
+import shopProducts, { fetchShopProducts, shopCategories } from '@/data/shopProducts'
 import ShopProductCard from '@/components/ShopProductCard.vue'
 
-// 轮播图 Banner（用产品图做焦点图，纯 CSS/SVG 渐变底 + 文案）
+// 轮播图 Banner（渐变底 + 文案 + emoji，小米商城风格焦点图）
 const slides = [
-  { title: '组装你的专属主机', sub: '107 款硬件 · 一键配齐', color: 'from-[#ff6700] to-[#ff9a3d]', emoji: '🖥️' },
-  { title: '显卡性能直通车', sub: 'RTX / RX 系列热卖中', color: 'from-[#1a73e8] to-[#4a9bff]', emoji: '🎮' },
-  { title: '新一代 CPU 上架', sub: 'Intel / AMD 双平台', color: 'from-[#7c3aed] to-[#a06bff]', emoji: '⚡' },
-  { title: '存储扩容特惠', sub: 'SSD 高速固态 · 大容量', color: 'from-[#00a862] to-[#3dd68c]', emoji: '💾' },
+  { title: '小米 15 Ultra 首发', sub: '徕卡影像 · 2K 旗舰屏', color: 'from-[#ff6700] to-[#ff9a3d]', emoji: '📱' },
+  { title: 'Xiaomi Book Pro 16', sub: 'OLED 屏 · 轻薄生产力', color: 'from-[#1a73e8] to-[#4a9bff]', emoji: '💻' },
+  { title: '米家扫拖机器人', sub: '全屋智能清洁新体验', color: 'from-[#7c3aed] to-[#a06bff]', emoji: '🤖' },
+  { title: '小米手表 S4', sub: '健康监测 · 15 天续航', color: 'from-[#00a862] to-[#3dd68c]', emoji: '⌚' },
 ]
 const active = ref(0)
 let timer = null
@@ -19,21 +19,12 @@ onMounted(() => {
 })
 onBeforeUnmount(() => clearInterval(timer))
 
-const categories = [
-  { id: 'cpu', name: '处理器', icon: '🖥️' },
-  { id: 'motherboard', name: '主板', icon: '🔌' },
-  { id: 'gpu', name: '显卡', icon: '🎮' },
-  { id: 'ram', name: '内存', icon: '🧠' },
-  { id: 'storage', name: '存储', icon: '💾' },
-  { id: 'psu', name: '电源', icon: '🔋' },
-  { id: 'cooler', name: '散热', icon: '❄️' },
-  { id: 'case', name: '机箱', icon: '📦' },
-]
+const categories = shopCategories
 
 // 新品（按发布时间取最新 8 个）
-const newArrivals = computed(() => fetchParts({ sort: 'newest' }).slice(0, 8))
+const newArrivals = computed(() => fetchShopProducts({ sort: 'newest' }).slice(0, 8))
 // 热销（按评分取前 8）
-const hotSales = computed(() => [...parts].sort((a, b) => b.rating - a.rating).slice(0, 8))
+const hotSales = computed(() => [...shopProducts].sort((a, b) => b.rating - a.rating).slice(0, 8))
 </script>
 
 <template>
