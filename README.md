@@ -215,15 +215,26 @@ html.theme-light {
 - 提供 `fetchParts({ category, brands, priceRange, sort })`、`getBrands(category)`、`findPartById(id)` 三个纯函数；默认按 `released` 从新到旧排序（`localeCompare`）。数据与 UI 解耦，后续替换成后端 API 时组件无需改动。
 
 ### 2. 兼容性规则引擎（`src/utils/compatibility.js`）
-6 条规则，输出 `{ id, level, title, detail, involved }`，`level` 分 `error`（硬性冲突）与 `warning`（优化提醒）：
+**数据驱动规则表**：每条规则是一个对象 `{ id, severity, applies, check, detail, suggestion, alternativeCategory }`，`checkCompatibility` 遍历规则表执行，新增规则只需在 `RULES` 数组追加一条，无需改动主流程。输出带完整三要素 `{ id, level, rule, detail, suggestion, alternatives, involved }`。
+
+7 条规则，`level` 分 `error`（硬性冲突）与 `warning`（优化提醒）：
 1. CPU 插槽 vs 主板插槽（`socket`）
 2. 主板内存类型 vs 内存类型（`memoryType`）
-3. 电源额定功率 vs 整机预估功耗（不足为 error，余量 <100W 为 warning）
+3. 电源额定功率 vs 整机预估功耗（不足为 error）
 4. 显卡长度 vs 机箱限长（`length` / `maxGpuLength`）
 5. 风冷高度 vs 机箱限高（`coolerHeight` / `maxCoolerHeight`，水冷按冷头高度 ≤60mm 识别并跳过高度比较）
 6. CPU TDP vs 散热解热能力（`tdp` / `coolingCapacity`，warning）
+7. 电源余量（≥峰值但 <峰值 ×1.2 时提醒，warning）
+
+每条校验结果除「结论」外还带「规则名 / 原因详情 / 解决建议」，并为冲突分类自动推荐**替代件**（复用 `isPartCompatible` 前置过滤，挑出同品类、能装上当前配置的兼容件，按评分/价格排序取前 3）。
 
 另提供前置过滤三件套：`isPartCompatible()`、`filterCompatibleParts()`、生成通俗原因的 `incompatReason()`，供小白模式使用。
+
+### 2.5 功耗估算与电源推荐（同文件）
+- `estimatePower(selected)`：整机峰值功耗 = CPU TDP + 显卡 powerDraw + 基础负载 75W。
+- `recommendPsuWattage(selected)`：峰值 × 1.35（留 35% 余量）后向上取整到 50 的倍数（常见电源档位）。
+- `powerRecommendation(selected)`：输出 `{ peak, recommended, efficiency, text }`，按瓦数给认证等级建议（如「建议 650W 金牌」）。
+- 前端在装机页渲染为**分段堆叠功耗条**（CPU/显卡/其他三段，按占比着色）+ 推荐电源卡片。
 
 ### 3. AI 智能点评引擎（`src/utils/analyzeBuild.js`）
 纯前端规则引擎，无需联网与密钥。从 100 分起扣，按以下维度评分并生成 S/A/B/C/D 评级与建议：
@@ -319,7 +330,13 @@ A：`PartImage.vue` 优先加载 `/images/{id}.jpg`（107 张 480×480 图），
 A：`BuildPreview3D.vue` 用 `ExtrudeGeometry` 生成有厚度的弯曲扇叶，把转子放入 `spinningFans` 数组；`requestAnimationFrame` 动画循环按帧间隔 `dt` 修改 `rotor.rotation.z`，实现持续旋转，同时 `OrbitControls` 支持拖拽缩放。
 
 **Q6：兼容性检查有哪些规则？**
-A：6 条——CPU/主板插槽、主板/内存类型、电源功率与余量、显卡长度与机箱限长、风冷高度与机箱限高、CPU 功耗与散热解热能力；分 error（硬性冲突）和 warning（建议）两级。
+A：7 条——CPU/主板插槽、主板/内存类型、电源功率、显卡长度与机箱限长、风冷高度与机箱限高、CPU 功耗与散热解热能力、电源余量；分 error（硬性冲突）和 warning（建议）两级。每条结果除了结论，还带「规则名 + 原因详情 + 解决建议 + 自动推荐的替代件」三要素。
+
+**Q6.5：兼容规则是怎么组织成"规则表"的？**
+A：`compatibility.js` 里用一个 `RULES` 数组声明所有规则，每条规则含 `applies`（是否参与检查）、`check`（是否命中）、`detail` / `suggestion`（生成原因和建议）、`alternativeCategory`（推荐替换哪个分类）。`checkCompatibility` 只做一层 for 循环遍历，新增规则往数组里加一项即可，不用改主流程，天然支持按 `severity` 分级展示。
+
+**Q6.6：整机功耗和电源推荐是怎么算的？**
+A：`estimatePower` = CPU TDP + 显卡 powerDraw + 基础负载 75W；`recommendPsuWattage` = 峰值 × 1.35（留 35% 余量）再向上取整到 50 的倍数；`powerRecommendation` 按瓦数给出认证等级（如「建议 650W 金牌」）。前端用 `computed` 算出 CPU/显卡/其他的占比，渲染成三段堆叠的功耗条。
 
 **Q7：登录注册是真实鉴权吗？**
 A：不是，是纯前端演示。`auth` store 用内存数组保存注册用户，做邮箱正则、密码长度、重名校验，刷新页面后数据重置；真实项目需接入后端与数据库。
